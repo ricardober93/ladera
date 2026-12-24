@@ -23,7 +23,7 @@ export function createMetrics(service: string) {
   const middleware: MiddlewareHandler = async (c, next) => {
     const start = process.hrtime.bigint();
     await next();
-    const routePath = c.req.routePath;
+    const routePath = (c.req as unknown as { routePath?: string }).routePath;
     const route =
       routePath && routePath !== '/*'
         ? routePath

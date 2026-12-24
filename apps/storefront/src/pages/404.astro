@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+Astro.response.status = 404;
+---
+
+<Layout title="Página no encontrada — LADERA">
+  <div class="container">
+    <div class="empty-state" style="margin: 72px 0;">
+      <span class="eyebrow">Error 404</span>
+      <h2 style="margin-top: 10px;">Esta página no existe</h2>
+      <p>Quizás el café se terminó o el enlace cambió. Vuelve a la tienda para seguir explorando.</p>
+      <a class="btn btn-primary" href="/">Ir al inicio</a>
+    </div>
+  </div>
+</Layout>

@@ -1,0 +1,157 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { getCategories, getFeatured, getProducts } from '../lib/api';
+
+const [featured, categories, products] = await Promise.all([getFeatured(), getCategories(), getProducts()]);
+const featuredList = featured.slice(0, 4);
+const paraPreparar = products.filter((p) => p.category.slug === 'para-preparar' && p.id !== 'set-de-cata').slice(0, 3);
+const catImage: Record<string, string> = {
+  cafe: '/images/finca-la-esperanza.jpg',
+  especialidades: '/images/chocolate-de-origen.jpg',
+  'para-preparar': '/images/dripper-v60.jpg',
+};
+---
+
+<Layout>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <span class="eyebrow">Café de especialidad · Medellín</span>
+        <h1>Café de altura, tostado en <em>pequeños lotes</em>.</h1>
+        <p class="hero-lead">
+          Granos de fincas de ladera en Huila, Nariño y Cauca. Tostamos cada semana y lo enviamos a tu puerta
+          junto a nuestra despensa y herramientas para preparar en casa.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/tienda?categoria=cafe">Explorar el café</a>
+          <a class="btn btn-secondary" href="#historia">Conocer LADERA</a>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat"><strong>3 fincas</strong><span>Huila, Nariño y Cauca</span></div>
+          <div class="hero-stat"><strong>Tueste semanal</strong><span>En lotes pequeños</span></div>
+          <div class="hero-stat"><strong>Envío gratis</strong><span>Desde $120.000</span></div>
+        </div>
+      </div>
+      <div class="hero-media">
+        <img src="/images/hero.jpg" alt="Tazas de café LADERA servidas en la mesa" width="800" height="880" />
+        <div class="hero-badge">
+          <span class="hero-badge-dot">L</span>
+          <div>
+            <strong>Tostado esta semana</strong>
+            <span>Microlotes de temporada</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-tight">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Tres maneras de entrar</span>
+          <h2 class="section-title">La tienda</h2>
+        </div>
+        <a class="link-arrow" href="/tienda">Ver todo el catálogo →</a>
+      </div>
+      <div class="category-grid">
+        {categories.map((category) => (
+          <a class="category-card" href={`/tienda?categoria=${category.slug}`}>
+            <img src={catImage[category.slug] ?? '/images/hero.jpg'} alt={category.name} loading="lazy" />
+            <div class="category-card-body">
+              <h3>{category.name}</h3>
+              <p>{category.description}</p>
+              <span class="category-card-meta">{category.productCount} productos</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Esta semana en la tostadora</span>
+          <h2 class="section-title">Nuestros favoritos</h2>
+          <p class="section-lead">
+            Los cafés que más salen de la tostadora, más el set para probarlos en paralelo.
+          </p>
+        </div>
+        <a class="link-arrow" href="/tienda?categoria=cafe">Ver todos los cafés →</a>
+      </div>
+      <div class="product-grid">
+        {featuredList.map((product) => <ProductCard product={product} />)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="historia" style="background: var(--crema-oscura);">
+    <div class="container story-grid">
+      <div class="story-collage">
+        <img src="/images/origen.jpg" alt="Saco de café en grano de una finca de ladera" loading="lazy" />
+        <img src="/images/tueste.jpg" alt="Espresso recién preparado" loading="lazy" />
+      </div>
+      <div class="story-copy">
+        <span class="eyebrow">Nuestra historia</span>
+        <h2 class="section-title">Del grano a tu taza, sin prisa.</h2>
+        <p>
+          LADERA nació en 2019 como un tostador pequeño que compra micro-lotes a fincas de ladera. Conocemos a
+          cada finquero por su nombre y pagamos por encima del precio de mercado por café de especialidad.
+        </p>
+        <p>
+          No mezclamos cosechas sin decirlo: cada bolsa lleva la finca, la altura y las notas de cata. Lo que no
+          está en bodega, no se vende.
+        </p>
+        <div class="steps">
+          <div class="step">
+            <span class="step-num">01</span>
+            <div><strong>Origen</strong><span>Micro-lotes de Huila, Nariño y Cauca, con trazabilidad por finca.</span></div>
+          </div>
+          <div class="step">
+            <span class="step-num">02</span>
+            <div><strong>Tueste</strong><span>Perfiles cortos y precisos, cada martes, en lotes de 12 kilos.</span></div>
+          </div>
+          <div class="step">
+            <span class="step-num">03</span>
+            <div><strong>Tu casa</strong><span>Lo enviamos recién tostado y te contamos cómo prepararlo.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-dark">
+    <div class="container band-grid">
+      <div class="band-copy">
+        <span class="eyebrow">Especialidades de la casa</span>
+        <h2>La mesa del café</h2>
+        <p>
+          Chocolate de origen, miel de cafetal, granola y galletas horneadas cada semana. Lo que acompaña al
+          café sin taparlo.
+        </p>
+        <a class="btn btn-primary" href="/tienda?categoria=especialidades">Ver especialidades</a>
+      </div>
+      <div class="band-media">
+        <img src="/images/historia.jpg" alt="Café servido junto a la despensa LADERA" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section-tight">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Para preparar en casa</span>
+          <h2 class="section-title">Herramientas que duran</h2>
+        </div>
+        <a class="link-arrow" href="/tienda?categoria=para-preparar">Ver herramientas →</a>
+      </div>
+      <div class="product-grid" style="padding-bottom: 32px;">
+        {paraPreparar.map((product) => <ProductCard product={product} />)}
+      </div>
+    </div>
+  </section>
+</Layout>

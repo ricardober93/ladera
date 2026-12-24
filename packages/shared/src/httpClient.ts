@@ -8,9 +8,10 @@ export async function requestJson<T>(url: string, init: RequestInit = {}, timeou
     throw new AppError(503, 'upstream_unavailable', 'Un servicio interno no está disponible');
   }
   if (!res.ok) {
-    let body: { error?: { code?: string; message?: string; details?: unknown } } | null = null;
+    type ErrorBody = { error?: { code?: string; message?: string; details?: unknown } };
+    let body: ErrorBody | undefined;
     try {
-      body = (await res.json()) as typeof body;
+      body = (await res.json()) as ErrorBody;
     } catch {
       // respuesta no JSON
     }

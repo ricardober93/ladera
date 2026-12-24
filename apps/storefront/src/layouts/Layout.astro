@@ -1,0 +1,42 @@
+---
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/dm-sans';
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { getMe } from '../lib/api';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'LADERA — Café de especialidad',
+  description = 'Café de especialidad de fincas de ladera en Colombia, tostado en pequeños lotes cada semana y enviado a tu puerta.',
+} = Astro.props;
+
+const cookie = Astro.request.headers.get('cookie') ?? '';
+const user = await getMe(cookie);
+const pathname = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#f5ede0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <div class="announce">Envío gratis desde $120.000 · Tostamos cada semana en Medellín</div>
+    <Header user={user} pathname={pathname} />
+    <main>
+      <slot />
+    </main>
+    <Footer />
+  </body>
+</html>

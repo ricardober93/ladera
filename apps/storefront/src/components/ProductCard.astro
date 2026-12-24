@@ -1,0 +1,38 @@
+---
+import type { Product } from '../lib/types';
+import { formatCop, stockBadge } from '../lib/ui';
+
+interface Props {
+  product: Product;
+}
+
+const { product } = Astro.props;
+const badge = stockBadge(product.stockState);
+const notes = product.notes.slice(0, 3).join(' · ');
+const soldOut = product.stockState === 'agotado';
+---
+
+<article class:list={['product-card', { 'is-soldout': soldOut }]}>
+  <a href={`/producto/${product.slug}`} class="product-media" aria-label={`Ver ${product.name}`}>
+    <img src={product.imageUrl} alt={product.name} loading="lazy" width="600" height="600" />
+    <div class="product-badges">
+      {badge && (
+        <span class:list={['badge', soldOut ? 'badge-soldout' : 'badge-low']}>{badge}</span>
+      )}
+      {product.featured && !soldOut && <span class="badge badge-featured">Favorito</span>}
+    </div>
+  </a>
+  <div class="product-body">
+    <span class="product-cat">{product.category.name}</span>
+    <h3 class="product-name">
+      <a href={`/producto/${product.slug}`}>{product.name}</a>
+    </h3>
+    {notes && <p class="product-notes">{notes}</p>}
+    <div class="product-footer">
+      <span class="product-price">{formatCop(product.priceCents)}</span>
+      <a class="product-link" href={`/producto/${product.slug}`}>
+        {soldOut ? 'Ver ficha' : 'Ver producto'} →
+      </a>
+    </div>
+  </div>
+</article>

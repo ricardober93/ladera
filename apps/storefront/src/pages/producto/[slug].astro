@@ -1,0 +1,126 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import ProductCard from '../../components/ProductCard.astro';
+import AddToCart from '../../components/AddToCart.tsx';
+import { getProduct, getProducts } from '../../lib/api';
+import { formatCop, stockBadge, stockHint } from '../../lib/ui';
+
+const { slug } = Astro.params;
+const product = slug ? await getProduct(slug) : null;
+if (!product) {
+  Astro.response.status = 404;
+}
+
+let related: Awaited<ReturnType<typeof getProducts>> = [];
+if (product) {
+  const sameCategory = await getProducts(`?category=${product.category.slug}`);
+  related = sameCategory.filter((item) => item.id !== product.id).slice(0, 3);
+}
+
+const badge = product ? stockBadge(product.stockState) : null;
+const meta = product
+  ? [
+      { label: 'Origen', value: product.origin },
+      { label: 'Proceso', value: product.process },
+      { label: 'Altitud', value: product.altitudeM ? `${product.altitudeM.toLocaleString('es-CO')} msnm` : null },
+      { label: 'Tueste', value: product.roast },
+    ].filter((item) => item.value)
+  : [];
+---
+
+<Layout
+  title={product ? `${product.name} — LADERA` : 'Producto no encontrado — LADERA'}
+  description={product?.description ?? 'Producto no encontrado en LADERA'}
+>
+  {product ? (
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Miga de pan">
+        <a href="/tienda">Tienda</a>
+        <span>/</span>
+        <a href={`/tienda?categoria=${product.category.slug}`}>{product.category.name}</a>
+        <span>/</span>
+        <span>{product.name}</span>
+      </nav>
+
+      <article class="product-detail">
+        <div class="detail-media">
+          <img src={product.imageUrl} alt={product.name} width="900" height="900" />
+        </div>
+
+        <div class="detail-info">
+          <span class="eyebrow">{product.category.name}</span>
+          <h1>{product.name}</h1>
+
+          {product.notes.length > 0 && (
+            <div class="detail-notes" aria-label="Notas de cata">
+              {product.notes.map((note) => <span class="note-chip">{note}</span>)}
+            </div>
+          )}
+
+          <div class="detail-price">
+            {formatCop(product.priceCents)} {badge && <span class:list={['badge', product.stockState === 'agotado' ? 'badge-soldout' : 'badge-low']} style="vertical-align: middle; margin-left: 8px;">{badge}</span>}
+          </div>
+
+          <p class="detail-description">{product.description}</p>
+
+          {meta.length > 0 && (
+            <div class="meta-grid">
+              {meta.map((item) => (
+                <div class="meta-item">
+                  <span>{item.label}</span>
+                  <strong>{item.value}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <AddToCart
+            client:load
+            productId={product.id}
+            stock={product.stock}
+            stockState={product.stockState}
+            grindOptions={product.grindOptions}
+          />
+
+          <div class="info-cards">
+            <div class="info-card">
+              <strong>Envío gratis</strong>
+              <span>En compras desde $120.000. Menos, $12.000.</span>
+            </div>
+            <div class="info-card">
+              <strong>Tostado semanal</strong>
+              <span>Despachamos lo más fresco de la semana.</span>
+            </div>
+            <div class="info-card">
+              <strong>Pago seguro</strong>
+              <span>Demo con tarjetas de prueba, sin cobros reales.</span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      {related.length > 0 && (
+        <section class="section" style="border-top: 1px solid var(--arena); padding-top: 44px;">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">También te puede gustar</span>
+              <h2 class="section-title">Más de {product.category.name.toLowerCase()}</h2>
+            </div>
+            <a class="link-arrow" href={`/tienda?categoria=${product.category.slug}`}>Ver categoría →</a>
+          </div>
+          <div class="product-grid" style="padding-bottom: 24px;">
+            {related.map((item) => <ProductCard product={item} />)}
+          </div>
+        </section>
+      )}
+    </div>
+  ) : (
+    <div class="container">
+      <div class="empty-state" style="margin: 72px 0;">
+        <h2>No encontramos este producto</h2>
+        <p>Puede que ya no esté disponible o que el enlace haya cambiado.</p>
+        <a class="btn btn-primary" href="/tienda">Volver a la tienda</a>
+      </div>
+    </div>
+  )}
+</Layout>

@@ -1,0 +1,144 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import OrderStatus from '../../components/OrderStatus.tsx';
+import { getMe, getOrder } from '../../lib/api';
+import { ORDER_STATUS_LABELS, ORDER_STEPS, formatCop, formatDate, shortId, statusLabel } from '../../lib/ui';
+
+const { id } = Astro.params;
+const cookie = Astro.request.headers.get('cookie') ?? '';
+const user = await getMe(cookie);
+if (!user) {
+  return Astro.redirect(`/cuenta?next=/pedido/${encodeURIComponent(id ?? '')}`);
+}
+
+const order = id ? await getOrder(id, cookie) : null;
+if (!order) {
+  Astro.response.status = 404;
+}
+
+const stepIndex = order ? ORDER_STEPS.indexOf(order.status) : -1;
+---
+
+<Layout
+  title={order ? `Pedido #${shortId(order.id)} — LADERA` : 'Pedido no encontrado — LADERA'}
+  description="Sigue el estado de tu pedido LADERA."
+>
+  {order ? (
+    <div class="container">
+      <header class="page-head">
+        <span class="eyebrow">Pedido</span>
+        <h1>Pedido #{shortId(order.id)}</h1>
+        <p>
+          Creado el {formatDate(order.createdAt)} · {order.items.reduce((sum, item) => sum + item.qty, 0)} productos ·
+          Total {formatCop(order.totalCents)}
+        </p>
+      </header>
+
+      <div class="order-layout">
+        <div>
+          <section class="panel">
+            <div class="order-head">
+              <h2 style="margin: 0;">Estado del pedido</h2>
+              <OrderStatus client:load orderId={order.id} initialStatus={order.status} />
+            </div>
+
+            {order.status === 'payment_failed' && (
+              <div class="alert alert-error" role="alert" style="margin-top: 16px;">
+                No pudimos procesar tu pago. Tus productos siguen en el carrito:{' '}
+                <a href="/carrito" style="text-decoration: underline; font-weight: 600;">intentar de nuevo</a>.
+              </div>
+            )}
+            {order.status === 'cancelled' && (
+              <div class="alert alert-warn" role="alert" style="margin-top: 16px;">
+                Este pedido fue cancelado. Si tenías un cobro, se reflejará según los tiempos de tu banco.
+              </div>
+            )}
+
+            {stepIndex >= 0 && (
+              <div class="steps-bar" aria-label="Progreso del pedido" style="margin-top: 18px;">
+                {ORDER_STEPS.map((step, index) => (
+                  <div class:list={['step-item', { done: index <= stepIndex, current: index === stepIndex }]}>
+                    <div class="step-dot"></div>
+                    {ORDER_STATUS_LABELS[step]}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <h3 style="font-family: var(--font-body); font-size: 0.76rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta-suave); margin: 20px 0 14px;">
+              Historial
+            </h3>
+            <div class="timeline">
+              {[...order.history].reverse().map((entry) => (
+                <div class="timeline-item">
+                  <strong>{statusLabel(entry.status)}</strong>
+                  <span>
+                    {formatDate(entry.createdAt)}
+                    {entry.note ? ` · ${entry.note}` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Productos</h2>
+            {order.items.map((item) => (
+              <div class="order-item-row">
+                <img src={item.imageUrl ?? '/images/hero.jpg'} alt={item.name} width="64" height="64" />
+                <div>
+                  <strong>{item.name}</strong>
+                  <div class="qty">{item.qty} × {formatCop(item.unitPriceCents)}</div>
+                </div>
+                <strong>{formatCop(item.lineTotalCents)}</strong>
+              </div>
+            ))}
+          </section>
+        </div>
+
+        <aside>
+          <section class="panel">
+            <h2>Resumen</h2>
+            <div class="summary-row">
+              <span>Subtotal</span>
+              <span>{formatCop(order.subtotalCents)}</span>
+            </div>
+            <div class="summary-row">
+              <span>Envío</span>
+              <span>{order.shippingCents === 0 ? 'Gratis' : formatCop(order.shippingCents)}</span>
+            </div>
+            <div class="summary-row total">
+              <span>Total</span>
+              <span>{formatCop(order.totalCents)}</span>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Entrega</h2>
+            <p><strong>{order.customer.name}</strong></p>
+            <p class="small muted">
+              {order.customer.email}{order.customer.phone ? ` · ${order.customer.phone}` : ''}
+            </p>
+            <p style="margin-top: 12px;">
+              {order.shipping.address}<br />
+              {order.shipping.city}
+            </p>
+            {order.shipping.notes && <p class="small muted" style="margin-top: 8px;">Nota: {order.shipping.notes}</p>}
+          </section>
+
+          <p class="small muted" style="margin-top: 14px;">
+            <a class="link-arrow" href="/cuenta">← Volver a mis pedidos</a>
+          </p>
+        </aside>
+      </div>
+    </div>
+  ) : (
+    <div class="container">
+      <div class="empty-state" style="margin: 72px 0;">
+        <h2>No encontramos este pedido</h2>
+        <p>Revisa que el enlace sea correcto o vuelve a tu cuenta para ver tus pedidos.</p>
+        <a class="btn btn-primary" href="/cuenta">Ir a mi cuenta</a>
+      </div>
+    </div>
+  )}
+</Layout>

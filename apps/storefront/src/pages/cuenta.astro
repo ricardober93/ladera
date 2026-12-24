@@ -1,0 +1,24 @@
+---
+import Layout from '../layouts/Layout.astro';
+import AccountView from '../components/AccountView.tsx';
+import { getMe } from '../lib/api';
+
+const cookie = Astro.request.headers.get('cookie') ?? '';
+const user = await getMe(cookie);
+const next = Astro.url.searchParams.get('next') ?? undefined;
+---
+
+<Layout title="Tu cuenta — LADERA" description="Ingresa a tu cuenta LADERA para ver tus pedidos y guardar tu carrito.">
+  <div class="container">
+    <header class="page-head">
+      <span class="eyebrow">Cuenta</span>
+      <h1>{user ? 'Mi cuenta' : 'Ingresa a LADERA'}</h1>
+      <p>
+        {user
+          ? 'Gestiona tus datos y revisa el historial de tus pedidos.'
+          : 'Ingresa o crea tu cuenta para completar tu compra y seguir tus pedidos.'}
+      </p>
+    </header>
+    <AccountView client:load initialUser={user} next={next} />
+  </div>
+</Layout>

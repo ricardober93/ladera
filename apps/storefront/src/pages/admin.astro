@@ -1,0 +1,30 @@
+---
+import Layout from '../layouts/Layout.astro';
+import AdminPanel from '../components/AdminPanel.tsx';
+import { getMe } from '../lib/api';
+
+const cookie = Astro.request.headers.get('cookie') ?? '';
+const user = await getMe(cookie);
+if (!user) {
+  return Astro.redirect('/cuenta?next=/admin');
+}
+if (user.role !== 'admin') {
+  return Astro.redirect('/cuenta');
+}
+---
+
+<Layout title="Backoffice — LADERA" description="Panel de administración de LADERA.">
+  <div class="container">
+    <header class="page-head">
+      <span class="eyebrow">Backoffice</span>
+      <h1>Operación de la tienda</h1>
+      <p>
+        Gestiona pedidos e inventario. Los cambios de stock, precio y disponibilidad se reflejan de inmediato en
+        la tienda pública.
+      </p>
+    </header>
+    <div style="padding-bottom: 64px;">
+      <AdminPanel client:load />
+    </div>
+  </div>
+</Layout>

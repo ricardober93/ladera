@@ -11,8 +11,8 @@
   ],
   "scripts": {
     "build": "npm run build -w @ladera/shared && npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run build -w @ladera/shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run build -w @ladera/shared && npm run test --workspaces --if-present",
     "smoke": "node scripts/smoke.mjs",
     "compose:config": "docker compose config -q"
   },

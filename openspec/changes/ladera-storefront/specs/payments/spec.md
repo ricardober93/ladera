@@ -70,8 +70,12 @@ El sistema SHALL exponer el pago de un pedido a su dueño o a un administrador c
 - **THEN** el sistema responde 404
 
 ### Requirement: Datos sensibles fuera de eventos y logs
-El sistema SHALL excluir números completos de tarjeta, códigos de seguridad y tokens de pago de los eventos publicados y de los logs estructurados.
+El sistema SHALL excluir números completos de tarjeta y códigos de seguridad de los eventos publicados y de los logs estructurados. El token de pago que viaja en `order.created` MUST ser una referencia opaca que no permite reconstruir el número de tarjeta.
 
 #### Scenario: Evento sin datos de tarjeta
-- **WHEN** se publica un evento de pago
-- **THEN** el mensaje no contiene el número de tarjeta ni el token de pago
+- **WHEN** se publica un evento de pago o de pedido
+- **THEN** el mensaje no contiene el número de tarjeta ni el código de seguridad, solo la referencia opaca y los últimos 4 dígitos
+
+#### Scenario: Logs sin datos de tarjeta
+- **WHEN** se procesa una tokenización o un cobro
+- **THEN** los logs estructurados no incluyen el número completo de la tarjeta

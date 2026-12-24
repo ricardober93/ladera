@@ -1,0 +1,18 @@
+// Lee los logs JSON que cada servicio escribe en el volumen compartido /var/log/ladera
+// y los envía a Loki. Funciona igual en Linux y en Docker Desktop.
+local.file_match "ladera" {
+  path_targets = [
+    { "__path__" = "/var/log/ladera/*.log" },
+  ]
+}
+
+loki.source.file "ladera" {
+  targets    = local.file_match.ladera.targets
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

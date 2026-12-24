@@ -1,0 +1,43 @@
+---
+import type { User } from '../lib/types';
+import HeaderCart from './HeaderCart.tsx';
+
+interface Props {
+  user: User | null;
+  pathname: string;
+}
+
+const { user, pathname } = Astro.props;
+const isShop = pathname.startsWith('/tienda') || pathname.startsWith('/producto');
+---
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="LADERA, inicio">
+      <span class="brand-name">LADERA</span>
+      <span class="brand-tag">Café de especialidad</span>
+    </a>
+
+    <nav class="nav" aria-label="Navegación principal">
+      <a class="nav-link" href="/tienda" aria-current={isShop ? 'page' : undefined}>Tienda</a>
+      <a class="nav-link" href="/tienda?categoria=cafe">Café</a>
+      <a class="nav-link" href="/tienda?categoria=especialidades">Especialidades</a>
+      <a class="nav-link" href="/#historia">Historia</a>
+      <a class="nav-link" href="/cuenta" aria-current={pathname.startsWith('/cuenta') ? 'page' : undefined}>
+        {user ? 'Mi cuenta' : 'Ingresar'}
+      </a>
+      {user?.role === 'admin' && (
+        <a class="nav-link" href="/admin" aria-current={pathname.startsWith('/admin') ? 'page' : undefined}>
+          Admin
+        </a>
+      )}
+    </nav>
+
+    <div class="header-actions">
+      <a class="cart-link" href="/carrito" aria-label="Ver carrito de compras">
+        <span>Carrito</span>
+        <HeaderCart client:load />
+      </a>
+    </div>
+  </div>
+</header>

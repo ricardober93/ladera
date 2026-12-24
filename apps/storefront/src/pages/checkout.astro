@@ -1,0 +1,25 @@
+---
+import Layout from '../layouts/Layout.astro';
+import CheckoutForm from '../components/CheckoutForm.tsx';
+import { getMe } from '../lib/api';
+
+const cookie = Astro.request.headers.get('cookie') ?? '';
+const user = await getMe(cookie);
+if (!user) {
+  return Astro.redirect('/cuenta?next=/checkout');
+}
+---
+
+<Layout title="Checkout — LADERA" description="Finaliza tu pedido en LADERA con una tarjeta de prueba.">
+  <div class="container">
+    <header class="page-head">
+      <span class="eyebrow">Checkout</span>
+      <h1>Finaliza tu pedido</h1>
+      <p>
+        Confirma tus datos de contacto y envío, elige una tarjeta de prueba y paga. El pago se confirma en
+        segundos y te avisamos por correo.
+      </p>
+    </header>
+    <CheckoutForm client:load user={user} />
+  </div>
+</Layout>

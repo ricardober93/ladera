@@ -1,0 +1,23 @@
+import './tracing.js';
+import { serve } from '@hono/node-server';
+import { createLogger } from '@ladera/shared';
+import { createGatewayApp } from './app.js';
+
+const logger = createLogger('gateway');
+const port = Number(process.env.PORT ?? 8080);
+const jwtSecret = process.env.JWT_SECRET ?? 'dev-secret-cambia-esto-en-produccion';
+
+const app = createGatewayApp({
+  jwtSecret,
+  services: {
+    user: process.env.USER_URL ?? 'http://localhost:3001',
+    catalog: process.env.CATALOG_URL ?? 'http://localhost:3002',
+    cart: process.env.CART_URL ?? 'http://localhost:3003',
+    order: process.env.ORDER_URL ?? 'http://localhost:3004',
+    payment: process.env.PAYMENT_URL ?? 'http://localhost:3005',
+  },
+});
+
+serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
+  logger.info({ port: info.port }, 'API Gateway escuchando');
+});

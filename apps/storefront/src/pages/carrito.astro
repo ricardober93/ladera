@@ -1,0 +1,18 @@
+---
+import Layout from '../layouts/Layout.astro';
+import CartView from '../components/CartView.tsx';
+---
+
+<Layout title="Tu carrito — LADERA" description="Revisa los productos de tu carrito LADERA antes de pagar.">
+  <div class="container">
+    <header class="page-head">
+      <span class="eyebrow">Tu compra</span>
+      <h1>Carrito</h1>
+      <p>
+        Revisa cantidades y disponibilidad antes de ir a pagar. Tu carrito se guarda en tu cuenta y te sigue
+        en otros dispositivos cuando inicias sesión.
+      </p>
+    </header>
+    <CartView client:load />
+  </div>
+</Layout>

@@ -1,0 +1,353 @@
+name: ladera
+
+x-common-env: &common-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  JWT_SECRET: ${JWT_SECRET:-dev-secret-cambia-esto-en-produccion}
+  RABBITMQ_URL: amqp://ladera:${RABBITMQ_PASSWORD:-ladera}@rabbitmq:5672
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+x-app: &app
+  restart: unless-stopped
+  volumes:
+    - logs:/var/log/ladera
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 15s
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ladera}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ladera}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ladera} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ladera
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-ladera}
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+    ports:
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  mailpit:
+    image: axllent/mailpit:v1.21.7
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 200
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - "8025:8025"
+
+  user:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE: user
+    command: ["node", "services/user/dist/index.js"]
+    environment:
+      <<: *common-env
+      PORT: 3001
+      LOG_FILE: /var/log/ladera/user.log
+      DATABASE_URL: postgres://${POSTGRES_USER:-ladera}:${POSTGRES_PASSWORD:-ladera}@postgres:5432/user_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  catalog:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE: catalog
+    command: ["node", "services/catalog/dist/index.js"]
+    environment:
+      <<: *common-env
+      PORT: 3002
+      LOG_FILE: /var/log/ladera/catalog.log
+      DATABASE_URL: postgres://${POSTGRES_USER:-ladera}:${POSTGRES_PASSWORD:-ladera}@postgres:5432/catalog_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  cart:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE: cart
+    command: ["node", "services/cart/dist/index.js"]
+    environment:
+      <<: *common-env
+      PORT: 3003
+      LOG_FILE: /var/log/ladera/cart.log
+      REDIS_URL: redis://redis:6379
+      CATALOG_URL: http://catalog:3002
+    depends_on:
+      redis:
+        condition: service_healthy
+      catalog:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  order:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE: order
+    command: ["node", "services/order/dist/index.js"]
+    environment:
+      <<: *common-env
+      PORT: 3004
+      LOG_FILE: /var/log/ladera/order.log
+      DATABASE_URL: postgres://${POSTGRES_USER:-ladera}:${POSTGRES_PASSWORD:-ladera}@postgres:5432/order_db
+      CART_URL: http://cart:3003
+      CATALOG_URL: http://catalog:3002
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      cart:
+        condition: service_healthy
+      catalog:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  payment:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE: payment
+    command: ["node", "services/payment/dist/index.js"]
+    environment:
+      <<: *common-env
+      PORT: 3005
+      LOG_FILE: /var/log/ladera/payment.log
+      DATABASE_URL: postgres://${POSTGRES_USER:-ladera}:${POSTGRES_PASSWORD:-ladera}@postgres:5432/payment_db
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  notification:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE: notification
+    command: ["node", "services/notification/dist/index.js"]
+    environment:
+      <<: *common-env
+      PORT: 3006
+      LOG_FILE: /var/log/ladera/notification.log
+      DATABASE_URL: postgres://${POSTGRES_USER:-ladera}:${POSTGRES_PASSWORD:-ladera}@postgres:5432/notification_db
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_FROM: LADERA <hola@ladera.coffee>
+      APP_URL: ${APP_URL:-http://localhost:4321}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3006/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  gateway:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE: gateway
+    command: ["node", "apps/gateway/dist/index.js"]
+    environment:
+      <<: *common-env
+      PORT: 8080
+      LOG_FILE: /var/log/ladera/gateway.log
+      USER_URL: http://user:3001
+      CATALOG_URL: http://catalog:3002
+      CART_URL: http://cart:3003
+      ORDER_URL: http://order:3004
+      PAYMENT_URL: http://payment:3005
+    ports:
+      - "8080:8080"
+    depends_on:
+      user:
+        condition: service_healthy
+      catalog:
+        condition: service_healthy
+      cart:
+        condition: service_healthy
+      order:
+        condition: service_healthy
+      payment:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  storefront:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE: storefront
+    command: ["node", "apps/storefront/dist/server/entry.mjs"]
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4321
+      GATEWAY_URL: http://gateway:8080
+    ports:
+      - "4321:4321"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4321/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # ------- Perfil observability: docker compose --profile observability up -d -------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["observability"]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=24h
+    volumes:
+      - ./infra/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-ladera}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+  loki:
+    image: grafana/loki:3.2.1
+    profiles: ["observability"]
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./infra/observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - lokidata:/loki
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    profiles: ["observability"]
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo/tempo.yml"]
+    volumes:
+      - ./infra/observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempodata:/var/tempo
+
+  alloy:
+    image: grafana/alloy:v1.4.2
+    profiles: ["observability"]
+    restart: unless-stopped
+    command:
+      - run
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./infra/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - logs:/var/log/ladera:ro
+      - alloydata:/var/lib/alloy/data
+    depends_on:
+      - loki
+
+volumes:
+  pgdata:
+  redisdata:
+  rabbitmqdata:
+  logs:
+  promdata:
+  grafanadata:
+  lokidata:
+  tempodata:
+  alloydata:

@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./tracing": {
+      "types": "./src/tracing.ts",
+      "default": "./dist/tracing.js"
     }
   },
   "scripts": {

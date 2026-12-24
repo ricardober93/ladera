@@ -1,0 +1,112 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { getCategories, getProducts } from '../lib/api';
+
+const search = Astro.url.searchParams;
+const category = search.get('categoria') ?? '';
+const q = search.get('q')?.trim() ?? '';
+const roast = search.get('tueste') ?? '';
+const origin = search.get('origen') ?? '';
+
+const apiParams = new URLSearchParams();
+if (category) apiParams.set('category', category);
+if (q) apiParams.set('q', q);
+if (roast) apiParams.set('roast', roast);
+if (origin) apiParams.set('origin', origin);
+const queryString = apiParams.toString() ? `?${apiParams.toString()}` : '';
+
+const [categories, products, allProducts] = await Promise.all([
+  getCategories(),
+  getProducts(queryString),
+  getProducts(),
+]);
+
+const roasts = [...new Set(allProducts.map((p) => p.roast).filter(Boolean))] as string[];
+const origins = [
+  ...new Set(allProducts.map((p) => p.origin).filter(Boolean).map((value) => value!.split(' + ')[0]!)),
+];
+const activeCategory = categories.find((c) => c.slug === category);
+const hasFilters = Boolean(category || q || roast || origin);
+
+function buildUrl(overrides: Record<string, string>): string {
+  const params = new URLSearchParams();
+  const merged: Record<string, string> = { categoria: category, q, tueste: roast, origen: origin, ...overrides };
+  for (const [key, value] of Object.entries(merged)) {
+    if (value) params.set(key, value);
+  }
+  const qs = params.toString();
+  return qs ? `/tienda?${qs}` : '/tienda';
+}
+
+const title = activeCategory ? `${activeCategory.name} — LADERA` : 'Tienda — LADERA';
+---
+
+<Layout title={title} description="Explora el catálogo de LADERA: cafés de especialidad, especialidades de la casa y herramientas para preparar café en casa.">
+  <div class="container">
+    <header class="page-head">
+      <span class="eyebrow">Catálogo LADERA</span>
+      <h1>{activeCategory ? activeCategory.name : 'Todo el catálogo'}</h1>
+      <p>
+        {activeCategory
+          ? activeCategory.description
+          : 'Cafés de especialidad, especialidades de la casa y herramientas para preparar. Tostamos cada semana y enviamos a todo Colombia.'}
+      </p>
+    </header>
+
+    <section class="filters" aria-label="Filtros del catálogo">
+      <div class="filter-pills">
+        <a class:list={['pill', { active: !category }]} href={buildUrl({ categoria: '' })}>Todos</a>
+        {categories.map((c) => (
+          <a class:list={['pill', { active: category === c.slug }]} href={buildUrl({ categoria: c.slug })}>
+            {c.name} <span class="small">({c.productCount})</span>
+          </a>
+        ))}
+      </div>
+
+      <form class="filter-form" method="get" action="/tienda">
+        {category && <input type="hidden" name="categoria" value={category} />}
+        <div class="field">
+          <label for="q">Buscar</label>
+          <input class="input" id="q" name="q" type="search" placeholder="chocolate, jazmín, Huila..." value={q} />
+        </div>
+        <div class="field">
+          <label for="tueste">Tueste</label>
+          <select class="select" id="tueste" name="tueste">
+            <option value="">Cualquiera</option>
+            {roasts.map((r) => <option value={r} selected={roast === r}>{r}</option>)}
+          </select>
+        </div>
+        <div class="field">
+          <label for="origen">Origen</label>
+          <select class="select" id="origen" name="origen">
+            <option value="">Todos</option>
+            {origins.map((o) => <option value={o} selected={origin === o}>{o}</option>)}
+          </select>
+        </div>
+        <div class="field">
+          <button class="btn btn-primary" type="submit">Filtrar</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="result-count">
+      <span>
+        {products.length} {products.length === 1 ? 'producto' : 'productos'}{hasFilters ? ' con los filtros actuales' : ''}
+      </span>
+      {hasFilters && <a class="link-arrow" href="/tienda">Limpiar filtros</a>}
+    </div>
+
+    {products.length > 0 ? (
+      <div class="product-grid" style="padding-bottom: 64px;">
+        {products.map((product) => <ProductCard product={product} />)}
+      </div>
+    ) : (
+      <div class="empty-state" style="margin-bottom: 64px;">
+        <h2>No encontramos productos con esa búsqueda</h2>
+        <p>Prueba con otra nota de cata, origen o limpia los filtros para ver todo el catálogo.</p>
+        <a class="btn btn-primary" href="/tienda">Ver todo el catálogo</a>
+      </div>
+    )}
+  </div>
+</Layout>
