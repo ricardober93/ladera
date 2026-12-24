@@ -267,16 +267,31 @@ Resultados medidos y notas de escalado en [`docs/LOAD_TEST.md`](docs/LOAD_TEST.m
 
 ## Despliegue
 
-La demo pública usa el mismo `docker-compose.yml` en un VPS pequeño (2–4 GB de RAM) detrás de Cloudflare:
+La demo pública corre en un NAS con Docker (2–4 GB de RAM libres) detrás de **Cloudflare Tunnel**, que es gratuito y no requiere abrir puertos en el router. El stack es el mismo `docker-compose.yml` más el override `docker-compose.prod.yml`, que usa las imágenes ya publicadas en GHCR (`ghcr.io/ricardober93/ladera-*:latest`), no publica el gateway ni las bases de datos y añade el contenedor `cloudflared`.
+
+### 1. Crear el túnel en Cloudflare Zero Trust
+
+1. En [Cloudflare Zero Trust](https://one.dash.cloudflare.com) → **Networks → Tunnels → Create a tunnel** elige **Cloudflared** y nómbralo `ladera-nas`.
+2. En **Public hostnames** añade `ladera.ricardober.world` con servicio `HTTP` y URL `storefront:4321` (el nombre interno del contenedor en la red de Compose).
+3. Copia el **token** del túnel: va en `.env` como `CLOUDFLARE_TUNNEL_TOKEN`.
+
+### 2. Desplegar en el NAS
 
 ```bash
-# En el VPS (con Docker y cloudflared instalados)
-git clone git@github.com:ricardober93/ladera.git
-cd ladera
-cp .env.example .env          # cambiar JWT_SECRET, contraseñas y APP_URL
-docker compose up -d --build
-cloudflared tunnel --url http://localhost:4321   # o un túnel nombrado hacia tu dominio
+# En el NAS, con Docker y Docker Compose >= 2.24
+git clone https://github.com/ricardober93/ladera.git /opt/ladera
+cd /opt/ladera
+cp .env.example .env
+# Editar .env: POSTGRES_PASSWORD, RABBITMQ_PASSWORD, JWT_SECRET (openssl rand -hex 32),
+# CLOUDFLARE_TUNNEL_TOKEN, APP_URL=https://ladera.ricardober.world y TRUST_PROXY=true
+./scripts/deploy-prod.sh
 ```
+
+El script descarga las imágenes de GHCR y levanta los 13 contenedores. Solo `storefront` (4321) y `mailpit` (8025) quedan publicados en `127.0.0.1` para depurar por SSH; el tráfico público entra por el túnel a `http://storefront:4321`. Para ver los correos de la demo: `ssh -L 8025:127.0.0.1:8025 root@<nas>` y abre `http://localhost:8025`.
+
+### Alternativa: VPS pequeño
+
+Si no hay NAS disponible, el mismo override funciona en un VPS de 2–4 GB (Hetzner CX23, OVHcloud, Contabo) con Docker y el token del túnel en `.env`. La demo no necesita construir imágenes en el servidor.
 
 Recomendaciones para producción real (fuera del alcance de la demo):
 

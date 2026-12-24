@@ -1,0 +1,83 @@
+# Override de producción para la demo pública (NAS + Cloudflare Tunnel).
+#
+# Uso en el servidor:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build --wait
+#
+# Diferencias con el compose local:
+# - Usa las imágenes publicadas en GHCR (no construye en el servidor).
+# - No publica el gateway, RabbitMQ ni las bases de datos. Solo storefront y Mailpit
+#   quedan en loopback (127.0.0.1) para depurar por SSH; Cloudflare Tunnel entra por
+#   la red interna de Docker (http://storefront:4321).
+# - Añade cloudflared para exponer ladera.ricardober.world sin abrir puertos.
+# - El perfil observability no se levanta.
+#
+# Requiere Docker Compose >= 2.24 (usa !reset / !override) y las variables de .env:
+#   POSTGRES_PASSWORD, RABBITMQ_PASSWORD, JWT_SECRET, CLOUDFLARE_TUNNEL_TOKEN
+#   APP_URL=https://ladera.ricardober.world
+#   TRUST_PROXY=true
+
+x-ghcr: &ghcr
+  pull_policy: always
+
+services:
+  user:
+    <<: *ghcr
+    image: ghcr.io/ricardober93/ladera-user:latest
+
+  catalog:
+    <<: *ghcr
+    image: ghcr.io/ricardober93/ladera-catalog:latest
+
+  cart:
+    <<: *ghcr
+    image: ghcr.io/ricardober93/ladera-cart:latest
+
+  order:
+    <<: *ghcr
+    image: ghcr.io/ricardober93/ladera-order:latest
+
+  payment:
+    <<: *ghcr
+    image: ghcr.io/ricardober93/ladera-payment:latest
+
+  notification:
+    <<: *ghcr
+    image: ghcr.io/ricardober93/ladera-notification:latest
+    environment:
+      APP_URL: ${APP_URL:-https://ladera.ricardober.world}
+
+  gateway:
+    <<: *ghcr
+    image: ghcr.io/ricardober93/ladera-gateway:latest
+    environment:
+      TRUST_PROXY: "true"
+    ports: !reset []
+
+  storefront:
+    <<: *ghcr
+    image: ghcr.io/ricardober93/ladera-storefront:latest
+    ports: !override
+      - "127.0.0.1:4321:4321"
+
+  rabbitmq:
+    ports: !reset []
+
+  mailpit:
+    ports: !override
+      - "127.0.0.1:8025:8025"
+
+  # Opcional: túnel propio de LADERA. Se activa con --profile tunnel y un
+  # CLOUDFLARE_TUNNEL_TOKEN en .env (ver scripts/deploy-prod.sh). Si el NAS ya
+  # tiene un cloudflared en modo host, basta con apuntar ladera.ricardober.world
+  # a http://localhost:4321 en ese túnel y dejar este perfil desactivado.
+  cloudflared:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    command: ["tunnel", "--no-autoupdate", "run"]
+    depends_on:
+      storefront:
+        condition: service_healthy
