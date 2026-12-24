@@ -278,7 +278,7 @@ cloudflared tunnel route dns ladera-nas ladera.ricardober.world
 cloudflared tunnel token ladera-nas                        # token -> CLOUDFLARE_TUNNEL_TOKEN en .env
 ```
 
-El contenedor `cloudflared` del override usa ese token y `--url http://storefront:4321`, así que no hace falta configurar ingress en el dashboard. Si prefieres un túnel gestionado desde el dashboard, crea el public hostname apuntando a `http://storefront:4321` y usa igualmente su token.
+El contenedor `cloudflared` del override usa ese token, corre en `network_mode: host` y apunta a `http://127.0.0.1:4321` (donde el override publica el storefront), así que no hace falta configurar ingress en el dashboard. El modo host es necesario en NAS donde los contenedores en red bridge no tienen salida a internet. Si prefieres un túnel gestionado desde el dashboard, crea el public hostname apuntando a `http://localhost:4321` y usa igualmente su token.
 
 ### 2. Desplegar en el NAS
 

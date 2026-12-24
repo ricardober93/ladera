@@ -70,16 +70,20 @@ services:
   # Túnel propio de LADERA. Se activa con --profile tunnel y un
   # CLOUDFLARE_TUNNEL_TOKEN en .env (ver scripts/deploy-prod.sh). El token se
   # obtiene con `cloudflared tunnel token ladera-nas` tras crear el túnel y su
-  # CNAME con `cloudflared tunnel route dns`. --url define el origen dentro de
-  # la red de Compose, así que no hace falta configurar ingress en el dashboard.
+  # CNAME con `cloudflared tunnel route dns`. --url apunta al storefront
+  # publicado en loopback, así que no hace falta configurar ingress en el
+  # dashboard. Usa network_mode: host porque en este NAS los contenedores en
+  # red bridge no tienen salida a internet (el cloudflared existente también
+  # corre en modo host).
   cloudflared:
     profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
+    network_mode: host
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     command:
-      ["tunnel", "--no-autoupdate", "run", "--url", "http://storefront:4321"]
+      ["tunnel", "--no-autoupdate", "run", "--url", "http://127.0.0.1:4321"]
     depends_on:
       storefront:
         condition: service_healthy
