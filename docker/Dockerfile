@@ -5,7 +5,6 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 ARG SERVICE=user
-ENV SERVICE=${SERVICE}
 
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
@@ -24,6 +23,7 @@ COPY . .
 
 RUN npm run build --workspace=@ladera/shared \
  && npm run build --workspace=@ladera/${SERVICE} \
+ && mkdir -p apps/gateway/dist apps/storefront/dist \
  && npm prune --omit=dev
 
 FROM node:22-alpine AS runtime
@@ -32,18 +32,26 @@ ARG SERVICE=user
 ENV NODE_ENV=production
 ENV SERVICE=${SERVICE}
 
-COPY --from=build /app/package.json /app/package-lock.json ./
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/packages/shared/package.json ./packages/shared/package.json
-COPY --from=build /app/packages/shared/dist ./packages/shared/dist
-COPY --from=build /app/services ./services
-COPY --from=build /app/apps/gateway/package.json ./apps/gateway/package.json
-COPY --from=build /app/apps/gateway/dist ./apps/gateway/dist
-COPY --from=build /app/apps/storefront/package.json ./apps/storefront/package.json
-COPY --from=build /app/apps/storefront/dist ./apps/storefront/dist
-
 RUN addgroup -S ladera && adduser -S ladera -G ladera \
- && mkdir -p /var/log/ladera && chown -R ladera:ladera /app /var/log/ladera
+ && mkdir -p /var/log/ladera && chown -R ladera:ladera /var/log/ladera
+
+COPY --chown=ladera:ladera --from=build /app/package.json /app/package-lock.json ./
+COPY --chown=ladera:ladera --from=build /app/node_modules ./node_modules
+COPY --chown=ladera:ladera --from=build /app/packages/shared/package.json ./packages/shared/package.json
+COPY --chown=ladera:ladera --from=build /app/packages/shared/dist ./packages/shared/dist
+COPY --chown=ladera:ladera --from=build /app/services ./services
+COPY --chown=ladera:ladera --from=build /app/apps/gateway/package.json ./apps/gateway/package.json
+COPY --chown=ladera:ladera --from=build /app/apps/gateway/dist ./apps/gateway/dist
+COPY --chown=ladera:ladera --from=build /app/apps/storefront/package.json ./apps/storefront/package.json
+COPY --chown=ladera:ladera --from=build /app/apps/storefront/dist ./apps/storefront/dist
+
+# npm prune puede eliminar el symlink del workspace; instalamos @ladera/shared como paquete real.
+RUN rm -rf /app/node_modules/@ladera/shared \
+ && mkdir -p /app/node_modules/@ladera/shared \
+ && cp /app/packages/shared/package.json /app/node_modules/@ladera/shared/package.json \
+ && cp -r /app/packages/shared/dist /app/node_modules/@ladera/shared/dist \
+ && chown -R ladera:ladera /app/node_modules/@ladera/shared
+
 USER ladera
 
 CMD ["node", "services/user/dist/index.js"]

@@ -3,7 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import ProductCard from '../../components/ProductCard.astro';
 import AddToCart from '../../components/AddToCart.tsx';
 import { getProduct, getProducts } from '../../lib/api';
-import { formatCop, stockBadge, stockHint } from '../../lib/ui';
+import { formatCop, stockBadge } from '../../lib/ui';
 
 const { slug } = Astro.params;
 const product = slug ? await getProduct(slug) : null;

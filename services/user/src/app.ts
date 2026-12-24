@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { z } from 'zod';
 import {
   AppError,
@@ -69,7 +70,7 @@ export function createUserApp(deps: UserAppDeps) {
   app.get('/health', (c) => c.json({ status: 'ok', service: 'user' }));
   app.get('/metrics', metrics.handler);
 
-  const setSession = (c: Parameters<typeof sessionCookie> extends never ? never : any, token: string) => {
+  const setSession = (c: Context<AppEnv>, token: string) => {
     const secure = deps.secureCookies ?? c.req.header('x-forwarded-proto') === 'https';
     c.header('Set-Cookie', sessionCookie(token, secure), { append: true });
   };

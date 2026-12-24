@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../lib/client';
-import type { Order, OrderStatus } from '../lib/types';
+import type { Order, OrderStatus as OrderStatusType } from '../lib/types';
 import { statusLabel } from '../lib/ui';
 
 interface Props {
   orderId: string;
-  initialStatus: OrderStatus;
+  initialStatus: OrderStatusType;
 }
 
 /**
@@ -13,14 +13,14 @@ interface Props {
  * se resuelve (evento payment.succeeded / payment.failed procesado por Order).
  */
 export default function OrderStatus({ orderId, initialStatus }: Props) {
-  const [status, setStatus] = useState<OrderStatus>(initialStatus);
-  const [attempts, setAttempts] = useState(0);
+  const [status] = useState<OrderStatusType>(initialStatus);
   const [timedOut, setTimedOut] = useState(false);
 
   useEffect(() => {
     if (initialStatus !== 'pending_payment') return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
     const maxAttempts = 20;
 
     const poll = async () => {
@@ -35,15 +35,12 @@ export default function OrderStatus({ orderId, initialStatus }: Props) {
         // Un fallo puntual no detiene el sondeo.
       }
       if (cancelled) return;
-      setAttempts((value) => {
-        const next = value + 1;
-        if (next >= maxAttempts) {
-          setTimedOut(true);
-          return value;
-        }
-        timer = setTimeout(() => void poll(), 1000);
-        return next;
-      });
+      attempts += 1;
+      if (attempts >= maxAttempts) {
+        setTimedOut(true);
+        return;
+      }
+      timer = setTimeout(() => void poll(), 1000);
     };
 
     timer = setTimeout(() => void poll(), 800);

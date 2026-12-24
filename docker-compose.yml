@@ -28,7 +28,6 @@ services:
       POSTGRES_DB: postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ladera} -d postgres"]
       interval: 5s
@@ -38,7 +37,8 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    command:
+      ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     volumes:
       - redisdata:/data
     healthcheck:
@@ -92,7 +92,13 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   catalog:
     <<: *app
@@ -112,7 +118,13 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   cart:
     <<: *app
@@ -135,7 +147,13 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   order:
     <<: *app
@@ -163,7 +181,13 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   payment:
     <<: *app
@@ -186,7 +210,13 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   notification:
     <<: *app
@@ -214,7 +244,13 @@ services:
         condition: service_started
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3006/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3006/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   gateway:
     <<: *app
@@ -228,6 +264,10 @@ services:
       <<: *common-env
       PORT: 8080
       LOG_FILE: /var/log/ladera/gateway.log
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      RATE_LIMIT_GENERAL_MAX: ${RATE_LIMIT_GENERAL_MAX:-300}
+      RATE_LIMIT_AUTH_MAX: ${RATE_LIMIT_AUTH_MAX:-20}
+      RATE_LIMIT_PAYMENT_MAX: ${RATE_LIMIT_PAYMENT_MAX:-60}
       USER_URL: http://user:3001
       CATALOG_URL: http://catalog:3002
       CART_URL: http://cart:3003
@@ -248,7 +288,13 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   storefront:
     restart: unless-stopped
@@ -270,35 +316,44 @@ services:
         condition: service_healthy
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4321/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4321/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
 
   # ------- Perfil observability: docker compose --profile observability up -d -------
+  # Las configuraciones se hornean en imágenes derivadas (infra/observability/*/Dockerfile)
+  # para no depender de bind mounts de archivos, que fallan en volúmenes SMB.
   prometheus:
-    image: prom/prometheus:v2.55.1
     profiles: ["observability"]
     restart: unless-stopped
+    build:
+      context: .
+      dockerfile: infra/observability/prometheus/Dockerfile
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=24h
     volumes:
-      - ./infra/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - promdata:/prometheus
     ports:
       - "9090:9090"
 
   grafana:
-    image: grafana/grafana:11.4.0
     profiles: ["observability"]
     restart: unless-stopped
+    build:
+      context: .
+      dockerfile: infra/observability/grafana/Dockerfile
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-ladera}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
     volumes:
-      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafanadata:/var/lib/grafana
     ports:
       - "3000:3000"
@@ -308,34 +363,37 @@ services:
       - tempo
 
   loki:
-    image: grafana/loki:3.2.1
     profiles: ["observability"]
     restart: unless-stopped
+    build:
+      context: .
+      dockerfile: infra/observability/loki/Dockerfile
     command: ["-config.file=/etc/loki/loki.yml"]
     volumes:
-      - ./infra/observability/loki/loki.yml:/etc/loki/loki.yml:ro
       - lokidata:/loki
 
   tempo:
-    image: grafana/tempo:2.6.1
     profiles: ["observability"]
     restart: unless-stopped
+    build:
+      context: .
+      dockerfile: infra/observability/tempo/Dockerfile
     command: ["-config.file=/etc/tempo/tempo.yml"]
     volumes:
-      - ./infra/observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
       - tempodata:/var/tempo
 
   alloy:
-    image: grafana/alloy:v1.4.2
     profiles: ["observability"]
     restart: unless-stopped
+    build:
+      context: .
+      dockerfile: infra/observability/alloy/Dockerfile
     command:
       - run
       - --storage.path=/var/lib/alloy/data
       - --server.http.listen-addr=0.0.0.0:12345
       - /etc/alloy/config.alloy
     volumes:
-      - ./infra/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - logs:/var/log/ladera:ro
       - alloydata:/var/lib/alloy/data
     depends_on:

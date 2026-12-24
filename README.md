@@ -16,6 +16,26 @@ docker compose up --build -d
 
 > Demo pública: pendiente de desplegar en un VPS (ver [Despliegue](#despliegue)).
 
+## Capturas
+
+| Home                                         | Catálogo                                        |
+| -------------------------------------------- | ----------------------------------------------- |
+| ![Home de LADERA](docs/screenshots/home.png) | ![Catálogo LADERA](docs/screenshots/tienda.png) |
+
+| Detalle de producto                                   | Carrito                                  |
+| ----------------------------------------------------- | ---------------------------------------- |
+| ![Detalle de producto](docs/screenshots/producto.png) | ![Carrito](docs/screenshots/carrito.png) |
+
+| Checkout                                   | Pedido con seguimiento                 |
+| ------------------------------------------ | -------------------------------------- |
+| ![Checkout](docs/screenshots/checkout.png) | ![Pedido](docs/screenshots/pedido.png) |
+
+| Backoffice                                | Home móvil                                      |
+| ----------------------------------------- | ----------------------------------------------- |
+| ![Backoffice](docs/screenshots/admin.png) | ![Home móvil](docs/screenshots/home-mobile.png) |
+
+Más capturas en [`docs/screenshots/`](docs/screenshots) (incluye tienda y producto en móvil).
+
 ---
 
 ## Arquitectura
@@ -58,19 +78,19 @@ docker compose up --build -d
                                                                                     RabbitMQ --> order / notification
 ```
 
-| Servicio | Responsabilidad | Puerto | Almacén |
-| --- | --- | --- | --- |
-| `storefront` | Tienda SSR (Astro 7 + Preact 11), proxy `/api/*` al gateway, backoffice `/admin` | 4321 | — |
-| `gateway` | Punto de entrada `/api`, valida JWT, inyecta identidad, rate limit, timeouts, `/health` | 8080 | — |
-| `user` | Registro, login, perfil, roles y JWT en cookie httpOnly | 3001 | `user_db` (Postgres) |
-| `catalog` | 16 productos, 3 categorías, filtros, búsqueda, reservas atómicas de stock | 3002 | `catalog_db` (Postgres) |
-| `cart` | Carrito en Redis como hash, anónimo y por usuario, fusión al login, TTL | 3003 | Redis (AOF + volumen) |
-| `order` | Pedidos con snapshot, envío, saga de checkout, historial, outbox, compensación | 3004 | `order_db` (Postgres) |
-| `payment` | Tokenización (Luhn), cobro mock o Stripe test, idempotencia, outbox | 3005 | `payment_db` (Postgres) |
-| `notification` | Correos transaccionales en español por eventos, idempotencia, reintentos | 3006 | `notification_db` (Postgres) |
-| `postgres` | Una instancia con una base lógica por servicio | — | volumen `pgdata` |
-| `rabbitmq` | Exchange topic `ladera.events`, colas durables, reintentos con backoff y DLQ | 5672 / 15672 | volumen `rabbitmqdata` |
-| `mailpit` | Servidor SMTP de captura para la demo | 8025 | — |
+| Servicio       | Responsabilidad                                                                         | Puerto       | Almacén                      |
+| -------------- | --------------------------------------------------------------------------------------- | ------------ | ---------------------------- |
+| `storefront`   | Tienda SSR (Astro 7 + Preact 11), proxy `/api/*` al gateway, backoffice `/admin`        | 4321         | —                            |
+| `gateway`      | Punto de entrada `/api`, valida JWT, inyecta identidad, rate limit, timeouts, `/health` | 8080         | —                            |
+| `user`         | Registro, login, perfil, roles y JWT en cookie httpOnly                                 | 3001         | `user_db` (Postgres)         |
+| `catalog`      | 16 productos, 3 categorías, filtros, búsqueda, reservas atómicas de stock               | 3002         | `catalog_db` (Postgres)      |
+| `cart`         | Carrito en Redis como hash, anónimo y por usuario, fusión al login, TTL                 | 3003         | Redis (AOF + volumen)        |
+| `order`        | Pedidos con snapshot, envío, saga de checkout, historial, outbox, compensación          | 3004         | `order_db` (Postgres)        |
+| `payment`      | Tokenización (Luhn), cobro mock o Stripe test, idempotencia, outbox                     | 3005         | `payment_db` (Postgres)      |
+| `notification` | Correos transaccionales en español por eventos, idempotencia, reintentos                | 3006         | `notification_db` (Postgres) |
+| `postgres`     | Una instancia con una base lógica por servicio                                          | —            | volumen `pgdata`             |
+| `rabbitmq`     | Exchange topic `ladera.events`, colas durables, reintentos con backoff y DLQ            | 5672 / 15672 | volumen `rabbitmqdata`       |
+| `mailpit`      | Servidor SMTP de captura para la demo                                                   | 8025         | —                            |
 
 ---
 
@@ -94,17 +114,17 @@ docker compose down -v
 
 ### Usuarios demo
 
-| Rol | Email | Contraseña |
-| --- | --- | --- |
-| Administrador | `admin@ladera.coffee` | `admin1234` |
-| Cliente | `cliente@ladera.coffee` | `cliente1234` |
+| Rol           | Email                   | Contraseña    |
+| ------------- | ----------------------- | ------------- |
+| Administrador | `admin@ladera.coffee`   | `admin1234`   |
+| Cliente       | `cliente@ladera.coffee` | `cliente1234` |
 
 ### Tarjetas de prueba
 
-| Tarjeta | Resultado |
-| --- | --- |
-| `4242 4242 4242 4242` | Pago aprobado |
-| `4000 0000 0000 0002` | Pago rechazado |
+| Tarjeta               | Resultado               |
+| --------------------- | ----------------------- |
+| `4242 4242 4242 4242` | Pago aprobado           |
+| `4000 0000 0000 0002` | Pago rechazado          |
 | `4000 0000 0000 9995` | Pago rechazado (fondos) |
 
 No se almacena el número completo ni el CVC: solo marca, últimos 4 dígitos y un token opaco. Sin `STRIPE_SECRET_KEY` el proveedor es `mock`; con una clave de prueba de Stripe se usa `PaymentIntents` en modo test (ver [Pagos](#pagos)).
@@ -115,8 +135,8 @@ No se almacena el número completo ni el CVC: solo marca, últimos 4 dígitos y 
 2. Ve a **Cuenta**, inicia sesión con `cliente@ladera.coffee` / `cliente1234`: el carrito anónimo se fusiona con el de la cuenta.
 3. Paga en **Checkout** con `4242 4242 4242 4242`. La página del pedido pasa de "Procesando pago" a **Pagado** en segundos.
 4. Abre <http://localhost:8025> y mira el correo "Pago confirmado".
-5. Cierra sesión e inicia con `admin@ladera.coffee` / `admin1234`, entra a **Admin**, cambia el pedido a *En preparación* y luego *En camino*. Llega un segundo correo.
-6. Prueba un pago rechazado con `4000 0000 0000 0002`: el pedido queda en *Pago rechazado*, el stock vuelve a la bodega y el carrito conserva los productos para reintentar.
+5. Cierra sesión e inicia con `admin@ladera.coffee` / `admin1234`, entra a **Admin**, cambia el pedido a _En preparación_ y luego _En camino_. Llega un segundo correo.
+6. Prueba un pago rechazado con `4000 0000 0000 0002`: el pedido queda en _Pago rechazado_, el stock vuelve a la bodega y el carrito conserva los productos para reintentar.
 
 ---
 
@@ -143,7 +163,7 @@ Navegador        Order            Catalog          RabbitMQ         Payment     
 
 - **Pago rechazado**: Payment publica `payment.failed`; Order pasa a `payment_failed` y llama a Catalog para **liberar la reserva** (compensación idempotente). Notification envía "No pudimos procesar tu pago".
 - **Outbox**: Order y Payment escriben el evento en la misma transacción que el cambio de estado; un publicador con `FOR UPDATE SKIP LOCKED` publica con confirmación de RabbitMQ y marca `published_at`. Si el broker cae, el evento no se pierde.
-- **Consumidores idempotentes**: tablas `processed_events` y restricciones únicas (`payments.order_id`, `notifications(event_id, type)`). Entrega *at-least-once*.
+- **Consumidores idempotentes**: tablas `processed_events` y restricciones únicas (`payments.order_id`, `notifications(event_id, type)`). Entrega _at-least-once_.
 - **Reintentos**: cada cola tiene una cola `.retry` con TTL de 3 s y, tras 3 intentos, el mensaje va a `ladera.dlq`.
 
 ---
@@ -163,19 +183,19 @@ Navegador        Order            Catalog          RabbitMQ         Payment     
 
 El detalle está en [`openspec/changes/ladera-storefront/design.md`](openspec/changes/ladera-storefront/design.md). Resumen:
 
-| Decisión | Por qué | Alternativa descartada |
-| --- | --- | --- |
-| Monorepo TypeScript, Hono, Node 22 | Consistente con el portafolio, rápido de revisar, un Dockerfile compartido | Go, NestJS, polirepo |
-| Una instancia de Postgres con una base por servicio | Aislamiento lógico sin gastar RAM en 4 instancias para la demo | Un Postgres por servicio (documentado para producción) |
-| Carrito en Redis | Operaciones atómicas por campo, TTL nativo, lectura rápida | JSONB en Postgres, cookie firmada |
-| DNS de Docker Compose | Compose ya provee descubrimiento y round-robin; Consul sería un contenedor extra sin beneficio aquí | Consul / Eureka |
-| RabbitMQ + outbox + DLQ | Historia distribuida reconocible, UI de gestión, entrega confiable | Redis Streams, Kafka, REST síncrono |
-| Pago en dos pasos (tokenizar → evento) | Evita meter datos de tarjeta en eventos y permite compensar stock | Cobro síncrono dentro de `POST /api/orders` |
-| Proveedor `mock` por defecto + Stripe test opcional | `docker compose up` funciona sin claves; integración real opcional | Stripe obligatorio |
-| JWT en cookie httpOnly, identidad por cabeceras internas | Sin sesiones en servidor; gateway elimina `x-user-*` del cliente | Sesiones en Redis |
-| Astro SSR + islas Preact + proxy same-origin | Mismo stack del portafolio, SEO, sin CORS | SPA con Vite, Next.js |
-| Observabilidad en perfil opcional | La demo base queda ligera; el perfil agrega métricas, logs y trazas | ELK siempre encendido |
-| GitHub Actions + GHCR | Gratis en repo público, sin servidor que mantener | Jenkins, GitLab CI |
+| Decisión                                                 | Por qué                                                                                             | Alternativa descartada                                 |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Monorepo TypeScript, Hono, Node 22                       | Consistente con el portafolio, rápido de revisar, un Dockerfile compartido                          | Go, NestJS, polirepo                                   |
+| Una instancia de Postgres con una base por servicio      | Aislamiento lógico sin gastar RAM en 4 instancias para la demo                                      | Un Postgres por servicio (documentado para producción) |
+| Carrito en Redis                                         | Operaciones atómicas por campo, TTL nativo, lectura rápida                                          | JSONB en Postgres, cookie firmada                      |
+| DNS de Docker Compose                                    | Compose ya provee descubrimiento y round-robin; Consul sería un contenedor extra sin beneficio aquí | Consul / Eureka                                        |
+| RabbitMQ + outbox + DLQ                                  | Historia distribuida reconocible, UI de gestión, entrega confiable                                  | Redis Streams, Kafka, REST síncrono                    |
+| Pago en dos pasos (tokenizar → evento)                   | Evita meter datos de tarjeta en eventos y permite compensar stock                                   | Cobro síncrono dentro de `POST /api/orders`            |
+| Proveedor `mock` por defecto + Stripe test opcional      | `docker compose up` funciona sin claves; integración real opcional                                  | Stripe obligatorio                                     |
+| JWT en cookie httpOnly, identidad por cabeceras internas | Sin sesiones en servidor; gateway elimina `x-user-*` del cliente                                    | Sesiones en Redis                                      |
+| Astro SSR + islas Preact + proxy same-origin             | Mismo stack del portafolio, SEO, sin CORS                                                           | SPA con Vite, Next.js                                  |
+| Observabilidad en perfil opcional                        | La demo base queda ligera; el perfil agrega métricas, logs y trazas                                 | ELK siempre encendido                                  |
+| GitHub Actions + GHCR                                    | Gratis en repo público, sin servidor que mantener                                                   | Jenkins, GitLab CI                                     |
 
 **Fuera de alcance**: Kubernetes, Consul, ELK, Jenkins, cupones, envíos reales, multi-moneda, reseñas, suscripciones recurrentes, autenticación social.
 
@@ -227,7 +247,11 @@ k6 run load/checkout.js
 docker compose up -d --scale catalog=3
 ```
 
-Resultados medidos y notas de escalado en [`docs/LOAD_TEST.md`](docs/LOAD_TEST.md).
+Resultados medidos y notas de escalado en [`docs/LOAD_TEST.md`](docs/LOAD_TEST.md). Resumen:
+
+- **Catálogo vía gateway** (20 VUs, 50 s): 6.976 peticiones, 139,5 req/s, 0 % errores, p95 4,74 ms.
+- **Checkout completo** (24 compras): 24/24 pedidos pagados, 0 % errores, p95 77,8 ms.
+- **Escalado de `catalog`** (directo, ~3.000 req/s): 1 réplica no se saturó (p95 0,91 ms); con 3 réplicas el tráfico se repartió por DNS de Docker con 0 % errores. El gateway de instancia única y la instancia compartida de Postgres son los siguientes cuellos de botella documentados.
 
 ---
 

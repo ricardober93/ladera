@@ -1,5 +1,5 @@
-import './tracing.js';
-import { serve } from '@hono/node-server';
+import "./tracing.js";
+import { serve } from "@hono/node-server";
 import {
   QUEUES,
   ROUTING_KEYS,
@@ -7,23 +7,29 @@ import {
   createLogger,
   createOutboxPublisher,
   createPool,
+  ensureDatabase,
   parseEvent,
   setupTopology,
   startConsumer,
   waitForDatabase,
   type DomainEvent,
-} from '@ladera/shared';
-import { createPaymentApp } from './app.js';
-import { createProviderFromEnv } from './providers.js';
-import { PgPaymentRepo, migratePaymentDb } from './repo.js';
-import { createPaymentService } from './service.js';
+} from "@ladera/shared";
+import { createPaymentApp } from "./app.js";
+import { createProviderFromEnv } from "./providers.js";
+import { PgPaymentRepo, migratePaymentDb } from "./repo.js";
+import { createPaymentService } from "./service.js";
 
-const logger = createLogger('payment');
+const logger = createLogger("payment");
 const port = Number(process.env.PORT ?? 3005);
-const pool = createPool(process.env.DATABASE_URL ?? 'postgres://ladera:ladera@localhost:5432/payment_db');
-const brokerUrl = process.env.RABBITMQ_URL ?? 'amqp://ladera:ladera@localhost:5672';
+const databaseUrl =
+  process.env.DATABASE_URL ??
+  "postgres://ladera:ladera@localhost:5432/payment_db";
+const pool = createPool(databaseUrl);
+const brokerUrl =
+  process.env.RABBITMQ_URL ?? "amqp://ladera:ladera@localhost:5672";
 
 async function main() {
+  await ensureDatabase(databaseUrl, logger);
   await waitForDatabase(pool, logger);
   await migratePaymentDb(pool);
 
@@ -31,11 +37,16 @@ async function main() {
   const channel = await connection.createConfirmChannel();
   await setupTopology(channel);
 
-  const outbox = createOutboxPublisher({ pool, channel, logger, intervalMs: 1000 });
+  const outbox = createOutboxPublisher({
+    pool,
+    channel,
+    logger,
+    intervalMs: 1000,
+  });
   outbox.start();
 
   const provider = createProviderFromEnv();
-  logger.info({ provider: provider.name }, 'Proveedor de pagos configurado');
+  logger.info({ provider: provider.name }, "Proveedor de pagos configurado");
 
   const repo = new PgPaymentRepo(pool);
   const service = createPaymentService({ repo, provider, outbox, logger });
@@ -47,14 +58,17 @@ async function main() {
     logger,
     parse: parseEvent,
     handler: async (event) => {
-      if (event.type === 'order.created') await service.onOrderCreated(event);
+      if (event.type === "order.created") await service.onOrderCreated(event);
     },
   });
-  logger.info({ queue: QUEUES.paymentOrderCreated }, 'Consumidor de pedidos iniciado');
+  logger.info(
+    { queue: QUEUES.paymentOrderCreated },
+    "Consumidor de pedidos iniciado",
+  );
 
   const app = createPaymentApp({ repo, service });
-  serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
-    logger.info({ port: info.port }, 'Servicio payment escuchando');
+  serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, (info) => {
+    logger.info({ port: info.port }, "Servicio payment escuchando");
   });
 
   const shutdown = async () => {
@@ -63,11 +77,11 @@ async function main() {
     await pool.end().catch(() => undefined);
     process.exit(0);
   };
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 }
 
 main().catch((err) => {
-  logger.error({ err }, 'No se pudo iniciar payment');
+  logger.error({ err }, "No se pudo iniciar payment");
   process.exit(1);
 });
