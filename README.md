@@ -37,6 +37,14 @@ La demo pública usa el proveedor de pagos mock con tarjetas de prueba y datos f
 
 Más capturas en [`docs/screenshots/`](docs/screenshots) (incluye tienda y producto en móvil).
 
+## Diagramas
+
+![Arquitectura de LADERA](docs/diagrams/arquitectura.png)
+
+- [Arquitectura del sistema](docs/diagrams/arquitectura.png)
+- [Checkout: la saga paso a paso](docs/diagrams/checkout-saga.png)
+- [RabbitMQ: eventos, reintentos y DLQ](docs/diagrams/rabbitmq.png)
+
 ---
 
 ## Arquitectura
