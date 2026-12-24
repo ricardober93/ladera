@@ -8,13 +8,14 @@ LADERA es una tienda ficticia de **café de especialidad y especialidades de la 
 docker compose up --build -d
 ```
 
-- Tienda: <http://localhost:4321>
+- **Demo pública:** <https://ladera.ricardober.world> (NAS + Cloudflare Tunnel; ver [Despliegue](#despliegue))
+- Tienda local: <http://localhost:4321>
 - API Gateway: <http://localhost:8080> (`/health`, `/metrics`)
 - Mailpit (correos capturados): <http://localhost:8025>
 - RabbitMQ (gestión): <http://localhost:15672> (`ladera` / `ladera`)
 - Grafana (perfil `observability`): <http://localhost:3000> (`admin` / `ladera`)
 
-> Demo pública: pendiente de desplegar en un VPS (ver [Despliegue](#despliegue)).
+La demo pública usa el proveedor de pagos mock con tarjetas de prueba y datos ficticios: no hay cobros reales. Usuarios de demo: `admin@ladera.coffee` / `admin1234` y `cliente@ladera.coffee` / `cliente1234`.
 
 ## Capturas
 
@@ -292,7 +293,7 @@ cp .env.example .env
 ./scripts/deploy-prod.sh
 ```
 
-El script descarga las imágenes de GHCR y levanta los 13 contenedores. Solo `storefront` (4321) y `mailpit` (8025) quedan publicados en `127.0.0.1` para depurar por SSH; el tráfico público entra por el túnel a `http://storefront:4321`. Para ver los correos de la demo: `ssh -L 8025:127.0.0.1:8025 root@<nas>` y abre `http://localhost:8025`.
+El script descarga las imágenes de GHCR y levanta los 13 contenedores (incluido `cloudflared`). Solo `storefront` (4321) y `mailpit` (8025) quedan publicados en `127.0.0.1`; el tráfico público entra por el túnel a `http://127.0.0.1:4321`. En el NAS los contenedores en red bridge no tienen salida a internet, por eso `cloudflared` corre en `network_mode: host` igual que el otro túnel del servidor. Para vaciar el stock de la demo (o reponerlo): `docker exec ladera-postgres-1 psql -U ladera -d catalog_db -c "UPDATE products SET stock = 500 WHERE stock > 0;"`.
 
 ### Alternativa: VPS pequeño
 
