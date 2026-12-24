@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.astro/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+._*
+*.tsbuildinfo
+test-results/
+playwright-report/
+docs/screenshots/*.tmp.png
