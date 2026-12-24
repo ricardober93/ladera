@@ -67,17 +67,19 @@ services:
     ports: !override
       - "127.0.0.1:8025:8025"
 
-  # Opcional: túnel propio de LADERA. Se activa con --profile tunnel y un
-  # CLOUDFLARE_TUNNEL_TOKEN en .env (ver scripts/deploy-prod.sh). Si el NAS ya
-  # tiene un cloudflared en modo host, basta con apuntar ladera.ricardober.world
-  # a http://localhost:4321 en ese túnel y dejar este perfil desactivado.
+  # Túnel propio de LADERA. Se activa con --profile tunnel y un
+  # CLOUDFLARE_TUNNEL_TOKEN en .env (ver scripts/deploy-prod.sh). El token se
+  # obtiene con `cloudflared tunnel token ladera-nas` tras crear el túnel y su
+  # CNAME con `cloudflared tunnel route dns`. --url define el origen dentro de
+  # la red de Compose, así que no hace falta configurar ingress en el dashboard.
   cloudflared:
     profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
-    command: ["tunnel", "--no-autoupdate", "run"]
+    command:
+      ["tunnel", "--no-autoupdate", "run", "--url", "http://storefront:4321"]
     depends_on:
       storefront:
         condition: service_healthy

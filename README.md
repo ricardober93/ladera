@@ -269,11 +269,16 @@ Resultados medidos y notas de escalado en [`docs/LOAD_TEST.md`](docs/LOAD_TEST.m
 
 La demo pública corre en un NAS con Docker (2–4 GB de RAM libres) detrás de **Cloudflare Tunnel**, que es gratuito y no requiere abrir puertos en el router. El stack es el mismo `docker-compose.yml` más el override `docker-compose.prod.yml`, que usa las imágenes ya publicadas en GHCR (`ghcr.io/ricardober93/ladera-*:latest`), no publica el gateway ni las bases de datos y añade el contenedor `cloudflared`.
 
-### 1. Crear el túnel en Cloudflare Zero Trust
+### 1. Crear el túnel con el CLI de Cloudflare
 
-1. En [Cloudflare Zero Trust](https://one.dash.cloudflare.com) → **Networks → Tunnels → Create a tunnel** elige **Cloudflared** y nómbralo `ladera-nas`.
-2. En **Public hostnames** añade `ladera.ricardober.world` con servicio `HTTP` y URL `storefront:4321` (el nombre interno del contenedor en la red de Compose).
-3. Copia el **token** del túnel: va en `.env` como `CLOUDFLARE_TUNNEL_TOKEN`.
+```bash
+cloudflared tunnel login                                   # autoriza el dominio en el navegador
+cloudflared tunnel create ladera-nas
+cloudflared tunnel route dns ladera-nas ladera.ricardober.world
+cloudflared tunnel token ladera-nas                        # token -> CLOUDFLARE_TUNNEL_TOKEN en .env
+```
+
+El contenedor `cloudflared` del override usa ese token y `--url http://storefront:4321`, así que no hace falta configurar ingress en el dashboard. Si prefieres un túnel gestionado desde el dashboard, crea el public hostname apuntando a `http://storefront:4321` y usa igualmente su token.
 
 ### 2. Desplegar en el NAS
 
